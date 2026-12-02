@@ -6,9 +6,13 @@ Went hiking, running or cycling with a GPS watch while shooting with a camera th
 
 ![Alan's Tool: photos on the left, GPX track and tagged positions on the map on the right](docs/screenshot.png)
 
-## Requirements
+## Download
 
-macOS 14 (Sonoma) or later.
+**[Download the latest version](https://github.com/ttan/alans-tool/releases/latest)** (DMG, for Apple silicon and Intel Macs).
+
+Open the DMG and drag **Alan's Tool** to your Applications folder. The app is signed and notarized by Apple.
+
+Requires macOS 14 (Sonoma) or later.
 
 ## How to use it
 
