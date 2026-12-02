@@ -37,7 +37,7 @@ The standard EXIF GPS tags (`GPSLatitude`/`Ref`, `GPSLongitude`/`Ref`, `GPSAltit
 | `Vendor/exiftool` | Bundled [ExifTool](https://exiftool.org) 13.64 by Phil Harvey (Perl), copied into the app's Resources |
 | `Tests` | Unit tests for `AlansTool/Core` |
 
-Metadata is read and written with ExifTool, the de-facto standard for safely editing RAW files. It runs with the Perl interpreter included with macOS (`/usr/bin/perl`) in `-stay_open` mode, on up to four processes in parallel. ExifTool is distributed under the same terms as Perl (Artistic License / GPL). This copy comes from the `exiftool-vendored.pl` package; the PDF/HTML docs and the geolocation database were removed because the app doesn't use them.
+Metadata is read and written with ExifTool, the de-facto standard for safely editing RAW files. It runs with the Perl interpreter included with macOS (`/usr/bin/perl`) in `-stay_open` mode, on up to four processes in parallel. ExifTool is distributed under the same terms as Perl (Artistic License / GPL). This copy comes from the `exiftool-vendored.pl` package; the PDF/HTML docs and the geolocation database were removed because the app doesn't use them. The license texts (`LICENSE-Artistic.txt`, `LICENSE-GPL.txt`, taken from the documentation that ships with Perl) are bundled next to it and shown in *Alan's Tool › About Alan's Tool*.
 
 ## Building
 

@@ -14,6 +14,9 @@ struct AlansToolApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1200, height: 800)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                AboutCommand()
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Add Photos…") { model.choosePhotos() }
                     .keyboardShortcut("o")
@@ -59,6 +62,13 @@ struct AlansToolApp: App {
                     .disabled(!model.hasTracks || model.operation != nil)
             }
         }
+
+        Window("About Alan's Tool", id: "about") {
+            AboutView()
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
     }
 }
 
