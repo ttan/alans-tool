@@ -65,3 +65,40 @@ fastlane/test_output
 .swiftpm/
 DerivedData/
 .DS_Store
+
+# AI assistants: local config, skills, memory
+.claude/
+.agents/
+.cursor/
+.codex/
+.gemini/
+.windsurf/
+.aider*
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.mcp.json
+skills-lock.json
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Release artifacts
+*.xcarchive
+*.dmg
+*.zip
+build/
+export/
+ExportOptions.plist
+
+# Secrets
+.env
+.env.*
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+AuthKey_*.p8
