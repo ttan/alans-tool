@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The main action, shown in the window toolbar. Its menu-bar twin is Photos › Apply Locations (⌘↩).
+/// The main action, at the trailing end of the settings row. Its menu-bar twin is Photos › Apply Locations (⌘↩).
 struct PrimaryActionButton: View {
     @Environment(AppModel.self) private var model
 
@@ -14,7 +14,7 @@ struct PrimaryActionButton: View {
                       systemImage: "mappin.and.ellipse")
                     .labelStyle(.titleAndIcon)
             }
-            .buttonStyle(.borderedProminent)
+            .glassProminentButtonStyle()
             .disabled(!model.canApply)
             .help("Write the GPX positions into the photo files (⌘↩).")
         } else if model.hasPhotos {
@@ -81,7 +81,6 @@ struct MatchingSettingsRow: View {
             .fixedSize()
             .help("A photo is tagged with the nearest track point only if that point is at most this far away in time.")
 
-            Spacer()
         }
         .disabled(model.operation != nil)
     }
@@ -95,7 +94,7 @@ struct MatchingSettingsRow: View {
     private let gapChoices = [1, 2, 5, 10, 15, 30, 60, 120]
 }
 
-/// Status bar: counts only, like the Finder's. Nothing here is needed to finish the task.
+/// Status pill: counts only, like the Finder's status bar. Nothing here is needed to finish the task.
 struct StatusBar: View {
     @Environment(AppModel.self) private var model
 
@@ -107,9 +106,10 @@ struct StatusBar: View {
                     .foregroundStyle(.secondary)
             } else if model.hasTracks {
                 item("\(summary.total) photos", symbol: nil, color: nil)
-                item("\(summary.willTag) will be tagged", symbol: "checkmark.circle.fill", color: .green)
+                item("\(summary.matched) will be tagged", symbol: "checkmark.circle.fill", color: .green)
                 if summary.willReplace > 0 {
-                    item("\(summary.willReplace) already have a location", symbol: "exclamationmark.triangle.fill", color: .orange)
+                    item(summary.willReplace == 1 ? "1 of them already has a location" : "\(summary.willReplace) of them already have a location",
+                         symbol: "exclamationmark.triangle.fill", color: .orange)
                 }
                 if summary.skipped > 0 {
                     item("\(summary.skipped) skipped", symbol: "minus.circle", color: .secondary)
@@ -125,14 +125,13 @@ struct StatusBar: View {
                 item("\(summary.withLocation) with location data", symbol: "location.fill", color: .blue)
                 item("\(summary.total - summary.withLocation) without", symbol: "location.slash", color: .secondary)
             }
-            Spacer(minLength: 0)
         }
         .font(.callout)
         .lineLimit(1)
         .padding(.horizontal, 16)
-        .padding(.vertical, 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.bar)
+        .padding(.vertical, 8)
+        .fixedSize(horizontal: true, vertical: false)
+        .glassSurface(in: Capsule())
     }
 
     private func item(_ text: String, symbol: String?, color: Color?) -> some View {

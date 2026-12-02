@@ -1,13 +1,20 @@
 import SwiftUI
 
-/// A dashed drop target (boxes A and B of the sketch).
-struct DropZone<Filled: View>: View {
+/// A drop target card (boxes A and B of the sketch). Empty, it invites a drop with a large tinted badge
+/// and a dashed border; filled, it becomes a compact card with a header and its contents.
+struct DropZone<Actions: View, Filled: View>: View {
     let title: String
+    /// Header text once filled, e.g. "214 Photos".
+    let filledTitle: String
     let prompt: String
     let systemImage: String
+    let tint: Color
     let isFilled: Bool
+    /// The box is in the short top row (the preview is showing): an empty box lays out on one line.
+    let isCompact: Bool
     let isEnabled: Bool
     let onDrop: ([URL]) -> Void
+    @ViewBuilder let actions: () -> Actions
     @ViewBuilder let filled: () -> Filled
 
     /// A drag is over the box and the box accepts it.
@@ -17,41 +24,83 @@ struct DropZone<Filled: View>: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isTargeted ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.035))
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(isTargeted ? Color.accentColor : Color.secondary.opacity(0.45),
-                              style: StrokeStyle(lineWidth: isTargeted ? 2.5 : 1.5, dash: [7, 5]))
-
             if isFilled {
-                filled()
-                    .padding(14)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .clipped()
-            } else {
-                VStack(spacing: 10) {
-                    Image(systemName: systemImage)
-                        .font(.system(size: 38))
-                        .foregroundStyle(isTargeted ? Color.accentColor : Color.secondary)
-                    Text(title)
-                        .font(.title3.weight(.semibold))
-                    Text(prompt)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        badge(size: 30, symbolSize: 14)
+                        Text(filledTitle)
+                            .font(.headline)
+                        Spacer(minLength: 8)
+                        actions()
+                    }
+                    filled()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .clipped()
                 }
-                .padding()
+                .padding(16)
+                .card(tint: tint)
+            } else if isCompact {
+                HStack(spacing: 16) {
+                    badge(size: 48, symbolSize: 20)
+                        .scaleEffect(isTargeted ? 1.08 : 1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.headline)
+                        Text(prompt.replacingOccurrences(of: "\n", with: " · "))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 8)
+                    actions()
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .card(tint: tint, bordered: false)
+                .overlay {
+                    Theme.card
+                        .strokeBorder(tint.opacity(isTargeted ? 0.9 : 0.5),
+                                      style: StrokeStyle(lineWidth: isTargeted ? 2.5 : 1.5, dash: [8, 6]))
+                }
+            } else {
+                VStack(spacing: 12) {
+                    badge(size: 72, symbolSize: 30)
+                        .scaleEffect(isTargeted ? 1.08 : 1)
+                    VStack(spacing: 4) {
+                        Text(title)
+                            .font(.title2.weight(.semibold))
+                        Text(prompt)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    actions()
+                        .padding(.top, 4)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .card(tint: tint, bordered: false)
+                .overlay {
+                    Theme.card
+                        .strokeBorder(tint.opacity(isTargeted ? 0.9 : 0.5),
+                                      style: StrokeStyle(lineWidth: isTargeted ? 2.5 : 1.5, dash: [8, 6]))
+                }
             }
 
+            if isTargeted && isFilled {
+                Theme.card.strokeBorder(tint, lineWidth: 2.5)
+            }
+            if isTargeted {
+                Theme.card.fill(tint.opacity(0.10)).allowsHitTesting(false)
+            }
             if isRefusing {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.regularMaterial)
+                Theme.card.fill(.regularMaterial)
                 Label("Wait until the current operation finishes", systemImage: "circle.slash")
                     .font(.callout.weight(.medium))
                     .foregroundStyle(.secondary)
             }
         }
-        .contentShape(Rectangle())
+        .contentShape(Theme.card)
         .dropDestination(for: URL.self) { urls, _ in
             guard isEnabled, !urls.isEmpty else { return false }
             onDrop(urls)
@@ -60,7 +109,18 @@ struct DropZone<Filled: View>: View {
             isTargeted = targeted && isEnabled
             isRefusing = targeted && !isEnabled
         }
-        .animation(.easeOut(duration: 0.15), value: isTargeted)
+        .animation(.spring(duration: 0.25), value: isTargeted)
+    }
+
+    /// The box's symbol on a soft tinted circle.
+    private func badge(size: CGFloat, symbolSize: CGFloat) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: symbolSize, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(tint.opacity(0.16), in: Circle())
+            .overlay { Circle().strokeBorder(tint.opacity(0.25), lineWidth: 1) }
+            .accessibilityHidden(true)
     }
 }
 
@@ -70,25 +130,33 @@ struct PhotosPanel: View {
 
     var body: some View {
         @Bindable var model = model
-        VStack(alignment: .leading, spacing: 10) {
-            DropZone(title: "Photos",
-                     prompt: "Drop photos or a folder here\nJPEG, HEIC, PNG, TIFF and RAW",
-                     systemImage: "photo.on.rectangle.angled",
-                     isFilled: model.hasPhotos || model.isLoadingPhotos,
-                     isEnabled: model.operation == nil,
-                     onDrop: model.addPhotoItems) {
-                PhotosSummaryView()
-            }
-
+        let isFilled = model.hasPhotos || model.isLoadingPhotos
+        DropZone(title: "Photos",
+                 filledTitle: model.photos.count == 1 ? "1 Photo" : "\(model.photos.count) Photos",
+                 prompt: "Drop photos or a folder here\nJPEG, HEIC, PNG, TIFF and RAW",
+                 systemImage: "photo.on.rectangle.angled",
+                 tint: Theme.photos,
+                 isFilled: isFilled,
+                 isCompact: model.showsPreview,
+                 isEnabled: model.operation == nil,
+                 onDrop: model.addPhotoItems) {
             HStack(spacing: 8) {
-                Button("Choose…", systemImage: "folder", action: model.choosePhotos)
-                Button("Clear", systemImage: "xmark", action: model.clearPhotos)
-                    .disabled(model.photoSources.isEmpty)
-                Spacer()
                 Toggle("Include subfolders", isOn: $model.includeSubfolders)
                     .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                Button("Choose…", systemImage: "folder", action: model.choosePhotos)
+                    .glassButtonStyle()
+                if isFilled {
+                    Button("Clear Photos", systemImage: "xmark", action: model.clearPhotos)
+                        .labelStyle(.iconOnly)
+                        .glassButtonStyle()
+                        .help("Clear Photos")
+                        .disabled(model.photoSources.isEmpty)
+                }
             }
             .disabled(model.operation != nil)
+        } filled: {
+            PhotosSummaryView()
         }
     }
 }
@@ -97,10 +165,7 @@ private struct PhotosSummaryView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(model.photos.count == 1 ? "1 photo" : "\(model.photos.count) photos")
-                .font(.title3.weight(.semibold))
-
+        VStack(alignment: .leading, spacing: 4) {
             if model.isLoadingPhotos {
                 let progress = model.loadingProgress
                 if progress.total > 0 {
@@ -108,6 +173,7 @@ private struct PhotosSummaryView: View {
                         Text("Reading metadata… \(progress.done) of \(progress.total)")
                             .font(.callout)
                     }
+                    .tint(Theme.photos)
                 } else {
                     ProgressView("Looking for photos…")
                         .controlSize(.small)
@@ -115,18 +181,17 @@ private struct PhotosSummaryView: View {
                 }
             } else {
                 Text(formats)
-                    .foregroundStyle(.secondary)
                 if let range = dateRange {
                     Text(range)
                         .foregroundStyle(.secondary)
                 }
                 Text(sourcesDescription)
-                    .font(.callout)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
         }
+        .font(.callout)
     }
 
     private var formats: String {
@@ -154,23 +219,28 @@ struct TracksPanel: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            DropZone(title: "GPX Track",
-                     prompt: "Drop one or more GPX files here",
-                     systemImage: "point.topleft.down.to.point.bottomright.curvepath",
-                     isFilled: model.hasTracks,
-                     isEnabled: model.operation == nil,
-                     onDrop: model.addTracks) {
-                TracksListView()
-            }
-
+        DropZone(title: "GPX Track",
+                 filledTitle: model.tracks.count == 1 ? "1 Track" : "\(model.tracks.count) Tracks",
+                 prompt: "Drop one or more GPX files here",
+                 systemImage: "point.topleft.down.to.point.bottomright.curvepath",
+                 tint: Theme.track,
+                 isFilled: model.hasTracks,
+                 isCompact: model.showsPreview,
+                 isEnabled: model.operation == nil,
+                 onDrop: model.addTracks) {
             HStack(spacing: 8) {
                 Button("Choose…", systemImage: "folder", action: model.chooseTracks)
-                Button("Clear", systemImage: "xmark", action: model.clearTracks)
-                    .disabled(!model.hasTracks)
-                Spacer()
+                    .glassButtonStyle()
+                if model.hasTracks {
+                    Button("Clear Tracks", systemImage: "xmark", action: model.clearTracks)
+                        .labelStyle(.iconOnly)
+                        .glassButtonStyle()
+                        .help("Clear Tracks")
+                }
             }
             .disabled(model.operation != nil)
+        } filled: {
+            TracksListView()
         }
     }
 }
@@ -179,39 +249,40 @@ private struct TracksListView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(model.tracks.count == 1 ? "1 track" : "\(model.tracks.count) tracks")
-                .font(.title3.weight(.semibold))
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(model.tracks) { track in
-                        HStack(alignment: .center) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(track.name)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                Text(details(for: track))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button {
-                                model.removeTrack(track)
-                            } label: {
-                                Label("Remove \(track.name)", systemImage: "xmark.circle.fill")
-                                    .labelStyle(.iconOnly)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 24, height: 24)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Remove this track")
-                            .disabled(model.operation != nil)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(model.tracks) { track in
+                    HStack(alignment: .center, spacing: 10) {
+                        Capsule()
+                            .fill(Theme.track)
+                            .frame(width: 3, height: 26)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(track.name)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(details(for: track))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
+                        Spacer()
+                        Button {
+                            model.removeTrack(track)
+                        } label: {
+                            Label("Remove \(track.name)", systemImage: "xmark.circle.fill")
+                                .labelStyle(.iconOnly)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 24, height: 24)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Remove this track")
+                        .disabled(model.operation != nil)
                     }
                 }
             }
         }
+        .font(.callout)
     }
 
     private func details(for track: GPXTrack) -> String {

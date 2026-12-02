@@ -13,7 +13,7 @@ struct PhotoMapView: View {
         )) {
             ForEach(model.trackLines) { line in
                 MapPolyline(coordinates: line.coordinates)
-                    .stroke(.blue.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .stroke(Theme.track, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
             }
             ForEach(pins) { pin in
                 Marker(pin.title, systemImage: pin.symbol, coordinate: pin.coordinate)
@@ -83,7 +83,7 @@ struct PhotoMapView: View {
         if hasNew || hasExisting || !model.trackLines.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 if !model.trackLines.isEmpty {
-                    legendRow(color: .blue, text: "GPX track", symbol: nil)
+                    legendRow(color: Theme.track, text: "GPX track", symbol: nil)
                 }
                 if hasNew {
                     legendRow(color: .green, text: "New location", symbol: Self.newSymbol)
@@ -93,9 +93,10 @@ struct PhotoMapView: View {
                 }
             }
             .font(.caption)
-            .padding(8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .padding(10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .glassSurface(in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(12)
         }
     }
 

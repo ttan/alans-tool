@@ -70,6 +70,8 @@ final class AppModel {
     var hasPhotos: Bool { !photos.isEmpty }
     var hasTracks: Bool { !tracks.isEmpty }
     var isBusy: Bool { operation != nil || isLoadingPhotos }
+    /// Something was added: the boxes shrink and the table and map appear.
+    var showsPreview: Bool { hasPhotos || hasTracks || isLoadingPhotos }
     var canApply: Bool { hasTracks && summary.matched > 0 && !isBusy }
     var canRemove: Bool { !hasTracks && summary.withLocation > 0 && !isBusy }
 

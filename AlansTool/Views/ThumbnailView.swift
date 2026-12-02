@@ -11,7 +11,7 @@ struct ThumbnailView: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 4)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(.quaternary)
             if let image {
                 Image(nsImage: image)
@@ -24,7 +24,7 @@ struct ThumbnailView: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .task(id: url) {
             image = await ThumbnailCache.shared.thumbnail(for: url, side: size)
         }

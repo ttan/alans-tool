@@ -43,6 +43,9 @@ struct PhotoTableView: View {
             }
             .width(min: 160, ideal: 230)
         }
+        .tableStyle(.inset)
+        .alternatingRowBackgrounds(.disabled)
+        .scrollContentBackground(.hidden)
         .contextMenu(forSelectionType: PhotoItem.ID.self) { ids in
             if !ids.isEmpty {
                 Button("Quick Look") { previewURL = firstURL(of: ids, in: rows) }

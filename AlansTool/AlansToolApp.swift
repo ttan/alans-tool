@@ -11,6 +11,7 @@ struct AlansToolApp: App {
             ContentView()
                 .environment(model)
         }
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1200, height: 800)
         .commands {
             CommandGroup(replacing: .newItem) {
