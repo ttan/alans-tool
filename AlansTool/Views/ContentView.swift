@@ -8,16 +8,24 @@ struct ContentView: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
-            // Boxes A (photos) and B (GPX), as in the sketch. They fill the window until something is added.
+            // Boxes A (photos) and B (GPX), as in the sketch. They fill the window until something is added,
+            // then shrink to make room for the preview.
             HStack(alignment: .top, spacing: 20) {
                 PhotosPanel()
                 TracksPanel()
             }
-            .padding(20)
-            .frame(height: showsPreview ? 230 : nil)
+            .padding(.horizontal, 20)
+            .padding(.vertical, showsPreview ? 14 : 20)
+            .frame(height: showsPreview ? 180 : nil)
             .frame(maxHeight: showsPreview ? nil : .infinity)
 
             if showsPreview {
+                if model.hasTracks {
+                    Divider()
+                    MatchingSettingsRow()
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                }
                 Divider()
                 HSplitView {
                     PhotoTableView()
@@ -27,10 +35,15 @@ struct ContentView: View {
                 }
                 .frame(maxHeight: .infinity)
                 Divider()
-                BottomBar()
+                StatusBar()
             }
         }
-        .frame(minWidth: 980, minHeight: showsPreview ? 700 : 420)
+        .frame(minWidth: 980, minHeight: showsPreview ? 600 : 420)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                PrimaryActionButton()
+            }
+        }
         .animation(.default, value: showsPreview)
         // One sheet shows the progress and then, in place, the result, to avoid chaining two sheets.
         .sheet(isPresented: Binding(
@@ -51,7 +64,7 @@ struct ContentView: View {
             Button("Keep Their Location") { model.apply(replaceExisting: false) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Replace the location stored in them with the one from the GPX track, or leave those photos untouched? Photos without a location are tagged either way.")
+            Text("Photos without a location are tagged either way.")
         }
         .confirmationDialog(removalTitle, isPresented: $model.isConfirmingRemoval, titleVisibility: .visible) {
             Button("Remove Location Data", role: .destructive) { model.removeLocations() }
@@ -59,19 +72,19 @@ struct ContentView: View {
         } message: {
             Text("The GPS information is deleted from the files themselves. This cannot be undone.")
         }
-        .alert("Something Went Wrong", isPresented: Binding(
-            get: { model.errorMessage != nil },
-            set: { if !$0 { model.errorMessage = nil } }
+        .alert(model.alert?.title ?? "", isPresented: Binding(
+            get: { model.alert != nil },
+            set: { if !$0 { model.alert = nil } }
         )) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(model.errorMessage ?? "")
+            Text(model.alert?.message ?? "")
         }
     }
 
     private var overwriteTitle: String {
         let count = model.summary.willReplace
-        return count == 1 ? "1 photo already has a location" : "\(count) photos already have a location"
+        return count == 1 ? "1 photo already has a location." : "\(count) photos already have a location."
     }
 
     private var removalTitle: String {

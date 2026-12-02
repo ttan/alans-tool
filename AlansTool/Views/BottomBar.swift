@@ -1,30 +1,10 @@
 import SwiftUI
 
-/// Time-matching settings, the preview summary and the main action.
-struct BottomBar: View {
+/// The main action, shown in the window toolbar. Its menu-bar twin is Photos › Apply Locations (⌘↩).
+struct PrimaryActionButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(spacing: 0) {
-            if model.hasTracks {
-                TimeSettingsRow()
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                Divider()
-            }
-            HStack(spacing: 16) {
-                SummaryText()
-                Spacer(minLength: 12)
-                actions
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-        }
-        .background(.bar)
-    }
-
-    @ViewBuilder
-    private var actions: some View {
         let summary = model.summary
         if model.hasTracks {
             Button {
@@ -32,27 +12,26 @@ struct BottomBar: View {
             } label: {
                 Label(summary.matched == 1 ? "Apply to 1 Photo" : "Apply to \(summary.matched) Photos",
                       systemImage: "mappin.and.ellipse")
-                    .padding(.horizontal, 6)
+                    .labelStyle(.titleAndIcon)
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
-            .disabled(summary.matched == 0 || model.isBusy)
+            .disabled(!model.canApply)
+            .help("Write the GPX positions into the photo files (⌘↩).")
         } else if model.hasPhotos {
             Button(role: .destructive) {
                 model.requestRemoval()
             } label: {
                 Label("Remove Location Data…", systemImage: "location.slash")
-                    .padding(.horizontal, 6)
+                    .labelStyle(.titleAndIcon)
             }
-            .controlSize(.large)
-            .disabled(summary.withLocation == 0 || model.isBusy)
+            .disabled(!model.canRemove)
             .help("Delete GPS information from every photo that has it.")
         }
     }
 }
 
-private struct TimeSettingsRow: View {
+/// Time-matching settings, shown under the source boxes while a GPX track is loaded.
+struct MatchingSettingsRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -104,6 +83,7 @@ private struct TimeSettingsRow: View {
 
             Spacer()
         }
+        .disabled(model.operation != nil)
     }
 
     private var offsets: [Int] {
@@ -115,7 +95,8 @@ private struct TimeSettingsRow: View {
     private let gapChoices = [1, 2, 5, 10, 15, 30, 60, 120]
 }
 
-private struct SummaryText: View {
+/// Status bar: counts only, like the Finder's. Nothing here is needed to finish the task.
+struct StatusBar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -125,31 +106,41 @@ private struct SummaryText: View {
                 Text(model.hasTracks ? "Add photos to preview where they will be placed." : "")
                     .foregroundStyle(.secondary)
             } else if model.hasTracks {
-                item("\(summary.total) photos", color: nil)
-                item("\(summary.willTag) will be tagged", color: .green)
+                item("\(summary.total) photos", symbol: nil, color: nil)
+                item("\(summary.willTag) will be tagged", symbol: "checkmark.circle.fill", color: .green)
                 if summary.willReplace > 0 {
-                    item("\(summary.willReplace) already have a location", color: .orange)
+                    item("\(summary.willReplace) already have a location", symbol: "exclamationmark.triangle.fill", color: .orange)
+                }
+                if summary.skipped > 0 {
+                    item("\(summary.skipped) skipped", symbol: "minus.circle", color: .secondary)
                 }
                 if summary.tooFar > 0 {
-                    item("\(summary.tooFar) off track", color: .gray)
+                    item("\(summary.tooFar) off track", symbol: "clock.badge.xmark", color: .secondary)
                 }
                 if summary.noTimestamp > 0 {
-                    item("\(summary.noTimestamp) without date", color: .red)
+                    item("\(summary.noTimestamp) without date", symbol: "calendar.badge.exclamationmark", color: .red)
                 }
             } else {
-                item("\(summary.total) photos", color: nil)
-                item("\(summary.withLocation) with location data", color: .blue)
-                item("\(summary.total - summary.withLocation) without", color: .gray)
+                item("\(summary.total) photos", symbol: nil, color: nil)
+                item("\(summary.withLocation) with location data", symbol: "location.fill", color: .blue)
+                item("\(summary.total - summary.withLocation) without", symbol: "location.slash", color: .secondary)
             }
+            Spacer(minLength: 0)
         }
         .font(.callout)
         .lineLimit(1)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
     }
 
-    private func item(_ text: String, color: Color?) -> some View {
+    private func item(_ text: String, symbol: String?, color: Color?) -> some View {
         HStack(spacing: 5) {
-            if let color {
-                Circle().fill(color).frame(width: 8, height: 8)
+            if let symbol, let color {
+                Image(systemName: symbol)
+                    .foregroundStyle(color)
+                    .accessibilityHidden(true)
             }
             Text(text)
         }

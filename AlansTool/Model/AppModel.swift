@@ -52,10 +52,10 @@ final class AppModel {
 
     // MARK: UI state
 
-    var selection: PhotoItem.ID?
+    var selection: Set<PhotoItem.ID> = []
     private(set) var operation: OperationProgress?
     var report: OperationReport?
-    var errorMessage: String?
+    var alert: AppAlert?
     var isConfirmingOverwrite = false
     var isConfirmingRemoval = false
     /// Incremented when the content of the map changes so it can re-frame everything.
@@ -63,15 +63,33 @@ final class AppModel {
 
     @ObservationIgnored private var metadataCache: [URL: PhotoMetadata] = [:]
     @ObservationIgnored private var loadTask: Task<Void, Never>?
+    /// Photos the user chose to leave untouched. Kept across re-scans.
+    @ObservationIgnored private var skippedURLs: Set<URL> = []
 
     var summary: PhotoSummary { PhotoSummary(photos: photos) }
     var hasPhotos: Bool { !photos.isEmpty }
     var hasTracks: Bool { !tracks.isEmpty }
     var isBusy: Bool { operation != nil || isLoadingPhotos }
+    var canApply: Bool { hasTracks && summary.matched > 0 && !isBusy }
+    var canRemove: Bool { !hasTracks && summary.withLocation > 0 && !isBusy }
 
+    /// The selected photo when exactly one is selected.
     var selectedPhoto: PhotoItem? {
-        guard let selection else { return nil }
-        return photos.first { $0.id == selection }
+        guard selection.count == 1, let id = selection.first else { return nil }
+        return photos.first { $0.id == id }
+    }
+
+    // MARK: - Skipping
+
+    func isSkipped(_ id: PhotoItem.ID) -> Bool { skippedURLs.contains(id) }
+
+    /// Leaves the given photos out of Apply (or puts them back).
+    func setSkipped(_ ids: Set<PhotoItem.ID>, _ skipped: Bool) {
+        guard operation == nil else { return }
+        if skipped { skippedURLs.formUnion(ids) } else { skippedURLs.subtract(ids) }
+        for i in photos.indices where ids.contains(photos[i].id) {
+            photos[i].isSkipped = skipped
+        }
     }
 
     // MARK: - Photos
@@ -101,7 +119,8 @@ final class AppModel {
         loadTask?.cancel()
         photoSources = []
         photos = []
-        selection = nil
+        selection = []
+        skippedURLs = []
         isLoadingPhotos = false
         if offsetSource == .autoDetected { offsetSource = .system }
         mapContentRevision += 1
@@ -134,14 +153,17 @@ final class AppModel {
                 self.metadataCache.merge(read) { _, new in new }
             } catch {
                 guard !Task.isCancelled else { return }
-                self.errorMessage = error.localizedDescription
+                self.alert = AppAlert(title: "Couldn't Read Photo Metadata", message: error.localizedDescription)
             }
 
-            let previousSelection = self.selection
-            self.photos = urls.map { PhotoItem(url: $0, metadata: self.metadataCache[$0] ?? PhotoMetadata(time: nil, location: nil)) }
-            if let previousSelection, !self.photos.contains(where: { $0.id == previousSelection }) {
-                self.selection = nil
+            self.photos = urls.map {
+                PhotoItem(url: $0,
+                          metadata: self.metadataCache[$0] ?? PhotoMetadata(time: nil, location: nil),
+                          isSkipped: self.skippedURLs.contains($0))
             }
+            let ids = Set(self.photos.map(\.id))
+            self.selection = self.selection.intersection(ids)
+            self.skippedURLs = self.skippedURLs.intersection(ids)
             self.isLoadingPhotos = false
             self.settingsChanged(redetect: true)
             self.mapContentRevision += 1
@@ -166,7 +188,7 @@ final class AppModel {
     func addTracks(_ urls: [URL]) {
         let files = PhotoScanner.gpxFiles(in: urls)
         guard !files.isEmpty else {
-            errorMessage = "Drop one or more GPX files here."
+            alert = AppAlert(title: "No GPX Files Found", message: "Only .gpx files can be added as tracks.")
             return
         }
         let knownFiles = Set(tracks.compactMap { $0.sourceURL?.standardizedFileURL })
@@ -183,7 +205,10 @@ final class AppModel {
                 return (tracks, errors)
             }.value
             guard let self else { return }
-            if !parsed.1.isEmpty { self.errorMessage = parsed.1.joined(separator: "\n") }
+            if !parsed.1.isEmpty {
+                let title = parsed.1.count == 1 ? "Couldn't Read the GPX File" : "Couldn't Read \(parsed.1.count) GPX Files"
+                self.alert = AppAlert(title: title, message: parsed.1.joined(separator: "\n"))
+            }
             guard !parsed.0.isEmpty else { return }
             self.tracks += parsed.0
             self.settingsChanged(redetect: true)
@@ -285,7 +310,7 @@ final class AppModel {
 
     /// Starts tagging; asks first when some matched photos already have a location.
     func requestApply() {
-        guard summary.matched > 0, !isBusy else { return }
+        guard canApply else { return }
         if summary.willReplace > 0 {
             isConfirmingOverwrite = true
         } else {
@@ -297,18 +322,19 @@ final class AppModel {
         var jobs: [WriteJob] = []
         var skipped = 0
         for photo in photos {
-            guard let point = photo.outcome.point else { continue }
+            guard let point = photo.newPoint else { continue }
             if photo.hasLocation && !replaceExisting {
                 skipped += 1
                 continue
             }
             jobs.append(WriteJob(url: photo.url, arguments: ExifToolCommands.writeLocationArguments(point)))
         }
-        run(jobs, title: "Writing locations", reportTitle: "Locations written", successVerb: "tagged", skipped: skipped)
+        run(jobs, title: "Writing locations", reportTitle: "Locations written", successVerb: "tagged", skipped: skipped,
+            failureTitle: "Couldn't Write Locations")
     }
 
     func requestRemoval() {
-        guard summary.withLocation > 0, !isBusy else { return }
+        guard canRemove else { return }
         isConfirmingRemoval = true
     }
 
@@ -316,14 +342,16 @@ final class AppModel {
         let jobs = photos.filter(\.hasLocation).map {
             WriteJob(url: $0.url, arguments: ExifToolCommands.removeLocationArguments)
         }
-        run(jobs, title: "Removing locations", reportTitle: "Locations removed", successVerb: "cleaned", skipped: 0)
+        run(jobs, title: "Removing locations", reportTitle: "Locations removed", successVerb: "cleaned", skipped: 0,
+            failureTitle: "Couldn't Remove Locations")
     }
 
     func cancelOperation() {
         operation?.cancel.cancel()
     }
 
-    private func run(_ jobs: [WriteJob], title: String, reportTitle: String, successVerb: String, skipped: Int) {
+    private func run(_ jobs: [WriteJob], title: String, reportTitle: String, successVerb: String, skipped: Int,
+                     failureTitle: String) {
         guard !jobs.isEmpty else {
             report = OperationReport(title: reportTitle, succeeded: 0, skipped: skipped, cancelled: 0,
                                      failures: [], successVerb: successVerb)
@@ -357,7 +385,7 @@ final class AppModel {
             self.mapContentRevision += 1
 
             if let failure {
-                self.errorMessage = failure.localizedDescription
+                self.alert = AppAlert(title: failureTitle, message: failure.localizedDescription)
             } else {
                 self.report = OperationReport(title: reportTitle, succeeded: result.succeeded.count, skipped: skipped,
                                               cancelled: result.cancelled, failures: result.failed,
@@ -365,4 +393,10 @@ final class AppModel {
             }
         }
     }
+}
+
+/// An error shown in an alert: a title that says what failed, and the details.
+struct AppAlert {
+    var title: String
+    var message: String
 }

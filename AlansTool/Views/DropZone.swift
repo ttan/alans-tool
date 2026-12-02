@@ -10,7 +10,10 @@ struct DropZone<Filled: View>: View {
     let onDrop: ([URL]) -> Void
     @ViewBuilder let filled: () -> Filled
 
+    /// A drag is over the box and the box accepts it.
     @State private var isTargeted = false
+    /// A drag is over the box while it can't accept drops (an operation is running).
+    @State private var isRefusing = false
 
     var body: some View {
         ZStack {
@@ -24,10 +27,11 @@ struct DropZone<Filled: View>: View {
                 filled()
                     .padding(14)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .clipped()
             } else {
                 VStack(spacing: 10) {
                     Image(systemName: systemImage)
-                        .font(.system(size: 38, weight: .light))
+                        .font(.system(size: 38))
                         .foregroundStyle(isTargeted ? Color.accentColor : Color.secondary)
                     Text(title)
                         .font(.title3.weight(.semibold))
@@ -38,6 +42,14 @@ struct DropZone<Filled: View>: View {
                 }
                 .padding()
             }
+
+            if isRefusing {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(.regularMaterial)
+                Label("Wait until the current operation finishes", systemImage: "circle.slash")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
         }
         .contentShape(Rectangle())
         .dropDestination(for: URL.self) { urls, _ in
@@ -46,6 +58,7 @@ struct DropZone<Filled: View>: View {
             return true
         } isTargeted: { targeted in
             isTargeted = targeted && isEnabled
+            isRefusing = targeted && !isEnabled
         }
         .animation(.easeOut(duration: 0.15), value: isTargeted)
     }
@@ -84,14 +97,9 @@ private struct PhotosSummaryView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label {
-                Text(model.photos.count == 1 ? "1 photo" : "\(model.photos.count) photos")
-                    .font(.title3.weight(.semibold))
-            } icon: {
-                Image(systemName: "photo.on.rectangle.angled")
-                    .foregroundStyle(Color.accentColor)
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.photos.count == 1 ? "1 photo" : "\(model.photos.count) photos")
+                .font(.title3.weight(.semibold))
 
             if model.isLoadingPhotos {
                 let progress = model.loadingProgress
@@ -115,7 +123,7 @@ private struct PhotosSummaryView: View {
                 Text(sourcesDescription)
                     .font(.callout)
                     .foregroundStyle(.tertiary)
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .truncationMode(.middle)
             }
         }
@@ -171,18 +179,13 @@ private struct TracksListView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label {
-                Text(model.tracks.count == 1 ? "1 track" : "\(model.tracks.count) tracks")
-                    .font(.title3.weight(.semibold))
-            } icon: {
-                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                    .foregroundStyle(Color.accentColor)
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.tracks.count == 1 ? "1 track" : "\(model.tracks.count) tracks")
+                .font(.title3.weight(.semibold))
             ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(model.tracks) { track in
-                        HStack(alignment: .firstTextBaseline) {
+                        HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(track.name)
                                     .lineLimit(1)
@@ -195,10 +198,13 @@ private struct TracksListView: View {
                             Button {
                                 model.removeTrack(track)
                             } label: {
-                                Image(systemName: "xmark.circle.fill")
+                                Label("Remove \(track.name)", systemImage: "xmark.circle.fill")
+                                    .labelStyle(.iconOnly)
                                     .foregroundStyle(.secondary)
+                                    .frame(width: 24, height: 24)
+                                    .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.borderless)
                             .help("Remove this track")
                             .disabled(model.operation != nil)
                         }
